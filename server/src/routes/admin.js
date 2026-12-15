@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { query, withTransaction } from '../db.js';
 import { HttpError, PAGE_SIZE, paginate, toInt, round2, requirePositiveInt } from '../utils.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
+import { logAudit } from '../audit.js';
 
 const router = Router();
 router.use(requireAuth, requireAdmin);
@@ -40,7 +41,7 @@ router.patch('/requests/:id/status', async (req, res) => {
   const outcome = await withTransaction(async (db) => {
     // "for update" locks this row so two admins can't approve the same request at the same moment
     const { rows: [r] } = await db.query(
-      `select r.item_id, r.quantity_requested, r.status, i.unit_price * r.quantity_requested as total
+      `select r.item_id, r.quantity_requested, r.status, i.item_name, i.unit_price * r.quantity_requested as total
        from requests r join item_catalog i on i.item_id = r.item_id
        where r.request_id = $1 and r.department_id = $2
        for update of r`,
@@ -79,6 +80,10 @@ router.patch('/requests/:id/status', async (req, res) => {
       'update requests set status = $1, approved_by = $2, updated_at = now() where request_id = $3',
       [newStatus, newStatus === 'Pending' ? null : user_id, id]
     );
+    await logAudit(db, req.user, {
+      action: 'request.status_changed', entityType: 'request', entityId: id,
+      details: { from: r.status, to: newStatus, item_id: r.item_id, item_name: r.item_name, quantity: r.quantity_requested, total: r.total },
+    });
     return 'updated';
   });
   res.json({ message: outcome === 'unchanged' ? 'Request status unchanged.' : `Request status updated to ${newStatus}.` });
@@ -129,12 +134,19 @@ router.post('/orders', async (req, res) => {
   const { rows: [d] } = await query('select remaining_budget from department where department_id = $1', [dept]);
   if (d.remaining_budget < total) throw new HttpError(409, 'Not enough budget to place this order.');
 
-  const { rows: [created] } = await query(
-    `insert into orders (vendor_id, item_id, quantity_ordered, total_cost, department_id)
-     values ($1, $2, $3, $4, $5) returning order_id`,
-    [item.vendor_id, itemId, qty, total, dept]
-  );
-  res.status(201).json({ order_id: created.order_id });
+  const orderId = await withTransaction(async (db) => {
+    const { rows: [created] } = await db.query(
+      `insert into orders (vendor_id, item_id, quantity_ordered, total_cost, department_id)
+       values ($1, $2, $3, $4, $5) returning order_id`,
+      [item.vendor_id, itemId, qty, total, dept]
+    );
+    await logAudit(db, req.user, {
+      action: 'order.created', entityType: 'order', entityId: created.order_id,
+      details: { source: 'manual', item_id: itemId, quantity: qty, total_cost: total },
+    });
+    return created.order_id;
+  });
+  res.status(201).json({ order_id: orderId });
 });
 
 // PATCH /api/admin/orders/:id/status   body: { status: 'Pending' | 'Delivered' | 'Rejected' }
@@ -179,6 +191,10 @@ router.patch('/orders/:id/status', async (req, res) => {
     }
 
     await db.query('update orders set delivery_status = $1 where order_id = $2', [newStatus, id]);
+    await logAudit(db, req.user, {
+      action: 'order.status_changed', entityType: 'order', entityId: id,
+      details: { from: o.delivery_status, to: newStatus, item_id: o.item_id, quantity: o.quantity_ordered, total_cost: o.total_cost },
+    });
     return 'updated';
   });
   res.json({ message: outcome === 'unchanged' ? 'Order status unchanged.' : 'Order status updated.' });
@@ -199,6 +215,8 @@ router.post('/join-code/regenerate', async (req, res) => {
     const code = `${hex.slice(0, 4)}-${hex.slice(4)}`;
     try {
       await query('update department set join_code = $1 where department_id = $2', [code, req.user.department_id]);
+      // The code itself is a secret, so the log only records that it was regenerated
+      await logAudit({ query }, req.user, { action: 'department.join_code_regenerated', entityType: 'department', entityId: req.user.department_id });
       return res.json({ join_code: code });
     } catch (err) {
       if (err.code !== '23505') throw err; // 23505 = that code already exists, so try another

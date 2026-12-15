@@ -8,6 +8,7 @@ import vendorRoutes from './routes/vendors.js';
 import requestRoutes from './routes/requests.js';
 import adminRoutes from './routes/admin.js';
 import dashboardRoutes from './routes/dashboard.js';
+import adminExtrasRoutes from './routes/adminExtras.js'; // features 4-6: audit log, exports, reorder
 
 const app = express();
 app.use(cors({ origin: process.env.CLIENT_ORIGIN }));
@@ -22,6 +23,7 @@ app.use('/api/inventory', inventoryRoutes);
 app.use('/api/vendors', vendorRoutes);
 app.use('/api/requests', requestRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/admin', adminExtrasRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 
 // One place that turns errors into JSON responses

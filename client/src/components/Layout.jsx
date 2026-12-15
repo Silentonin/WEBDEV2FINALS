@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router-dom';
-import { Container, Nav, Navbar } from 'react-bootstrap';
+import { Container, Nav, NavDropdown, Navbar } from 'react-bootstrap';
 import { useAuth } from '../AuthContext.jsx';
 
 export default function Layout() {
@@ -16,6 +16,13 @@ export default function Layout() {
               <Nav.Link as={NavLink} to="/requests">Request Supplies</Nav.Link>
               <Nav.Link as={NavLink} to="/inventory">Inventory</Nav.Link>
               {user.role === 'Admin' && <Nav.Link as={NavLink} to="/stock">Stock Management</Nav.Link>}
+              {user.role === 'Admin' && (
+                <NavDropdown title="Admin Tools" id="admin-tools">
+                  <NavDropdown.Item as={NavLink} to="/reorder">Reorder Suggestions</NavDropdown.Item>
+                  <NavDropdown.Item as={NavLink} to="/reports">Reports</NavDropdown.Item>
+                  <NavDropdown.Item as={NavLink} to="/audit">Audit Log</NavDropdown.Item>
+                </NavDropdown>
+              )}
               <Nav.Link onClick={logout}>Logout</Nav.Link>
             </Nav>
           </Navbar.Collapse>

@@ -43,3 +43,16 @@ makes the old code stop working; existing accounts are unaffected. To list all c
 - Without email settings, the link is printed in the server terminal instead, which is enough for testing.
 - For real email, fill in the `SMTP_*` and `MAIL_FROM` lines in `server/.env` (see `.env.example`). Gmail works with an App Password.
 - Already loaded the database before this feature? Run `database/add_join_codes_and_password_reset.sql` once in the Supabase SQL Editor.
+
+## Audit log, exports and reorder suggestions (admins)
+Three admin pages under the **Admin Tools** menu:
+- **Audit Log** - who approved or changed what: request and order status changes, orders placed, item add/edit/remove/condition
+  changes, join-code regeneration and exports. Admins see their own department's entries. Rows can't be edited or deleted.
+  Other features can log with one line: `await logAudit(db, req.user, { action, entityType, entityId, details })` (`server/src/audit.js`).
+  Call it with the transaction client so the log row commits or rolls back together with the change.
+- **Reports** - download requests or stock orders as CSV or PDF, filtered by status and date range (all matching rows, not one page).
+- **Reorder Suggestions** - items at or below their reorder level, with a suggested quantity (tops stock up to 2x the reorder level;
+  `TARGET_MULTIPLIER` in `server/src/routes/reorder.js`). Pick items and place all the orders at once; it checks the department budget
+  and skips items that already have a pending order.
+
+Already loaded the database before this feature? Run `database/add_audit_log.sql` once in the Supabase SQL Editor, then `npm install` in `server/` (adds `pdfkit`).
