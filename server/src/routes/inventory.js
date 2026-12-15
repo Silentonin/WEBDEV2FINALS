@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { query, withTransaction } from '../db.js';
 import { HttpError, PAGE_SIZE, paginate, toInt, getStockStatus, requirePositiveInt } from '../utils.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
+import { logAudit, diffFields } from '../audit.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -99,6 +100,10 @@ router.post('/', requireAdmin, async (req, res) => {
        values ($1, $2, $3, $4)`,
       [rows[0].item_id, b.quantity, b.storage_loc, b.shelf_life_days]
     );
+    await logAudit(db, req.user, {
+      action: 'item.created', entityType: 'item', entityId: rows[0].item_id,
+      details: { item_name: b.item_name, category: b.category, unit_price: b.unit_price, reorderlvl: b.reorderlvl, quantity: b.quantity },
+    });
     return rows[0].item_id;
   });
   res.status(201).json({ item_id: itemId });
@@ -109,6 +114,14 @@ router.put('/:itemId', requireAdmin, async (req, res) => {
   const itemId = requirePositiveInt(req.params.itemId, 'Item id');
   const b = parseItemBody(req.body);
   await withTransaction(async (db) => {
+    const { rows: [before] } = await db.query(
+      `select i.item_name, i.category, i.unit_price, i.reorderlvl, i.vendor_id,
+              inv.quantity_in_stock as quantity, inv.storage_loc, inv.shelf_life_days
+       from item_catalog i join inventory inv on inv.item_id = i.item_id
+       where i.item_id = $1
+       for update`,
+      [itemId]
+    );
     const upd = await db.query(
       `update item_catalog
        set item_name = $1, category = $2, unit_price = $3, reorderlvl = $4, vendor_id = $5
@@ -122,6 +135,10 @@ router.put('/:itemId', requireAdmin, async (req, res) => {
        where item_id = $4`,
       [b.quantity, b.storage_loc, b.shelf_life_days, itemId]
     );
+    const changes = diffFields(before, b, ['item_name', 'category', 'unit_price', 'reorderlvl', 'vendor_id', 'quantity', 'storage_loc', 'shelf_life_days']);
+    if (Object.keys(changes).length > 0) {
+      await logAudit(db, req.user, { action: 'item.updated', entityType: 'item', entityId: itemId, details: { item_name: b.item_name, changes } });
+    }
   });
   res.json({ message: 'Item updated.' });
 });
@@ -129,8 +146,11 @@ router.put('/:itemId', requireAdmin, async (req, res) => {
 // DELETE /api/inventory/:itemId  (admin) - soft delete: hide the item, keep request/order history
 router.delete('/:itemId', requireAdmin, async (req, res) => {
   const itemId = requirePositiveInt(req.params.itemId, 'Item id');
-  const r = await query(`update item_catalog set status = 'inactive' where item_id = $1`, [itemId]);
-  if (r.rowCount === 0) throw new HttpError(404, 'Item not found.');
+  await withTransaction(async (db) => {
+    const r = await db.query(`update item_catalog set status = 'inactive' where item_id = $1 returning item_name`, [itemId]);
+    if (r.rowCount === 0) throw new HttpError(404, 'Item not found.');
+    await logAudit(db, req.user, { action: 'item.removed', entityType: 'item', entityId: itemId, details: { item_name: r.rows[0].item_name } });
+  });
   res.json({ message: 'Item removed.' });
 });
 
@@ -140,9 +160,18 @@ router.patch('/:itemId/condition', requireAdmin, async (req, res) => {
   const { condition } = req.body;
   if (!['Broken', 'Good'].includes(condition)) throw new HttpError(400, 'Condition must be Broken or Good.');
   await withTransaction(async (db) => {
+    const { rows: [before] } = await db.query(
+      `select i.item_name, inv.condition_status from inventory inv join item_catalog i on i.item_id = inv.item_id
+       where inv.item_id = $1 for update of inv`,
+      [itemId]
+    );
     const r = await db.query('update inventory set condition_status = $1 where item_id = $2', [condition, itemId]);
     if (r.rowCount === 0) throw new HttpError(404, 'Item not found.');
     if (condition === 'Good') await db.query(`update item_catalog set status = 'active' where item_id = $1`, [itemId]);
+    await logAudit(db, req.user, {
+      action: 'item.condition_changed', entityType: 'item', entityId: itemId,
+      details: { item_name: before.item_name, from: before.condition_status, to: condition },
+    });
   });
   res.json({ message: condition === 'Broken' ? 'Item marked as broken.' : 'Item restored.' });
 });

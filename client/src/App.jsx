@@ -9,6 +9,9 @@ import Dashboard from './pages/Dashboard.jsx';
 import Requests from './pages/Requests.jsx';
 import Inventory from './pages/Inventory.jsx';
 import StockManagement from './pages/StockManagement.jsx';
+import AuditLog from './pages/AuditLog.jsx';
+import Reports from './pages/Reports.jsx';
+import ReorderSuggestions from './pages/ReorderSuggestions.jsx';
 
 export default function App() {
   return (
@@ -25,6 +28,9 @@ export default function App() {
           <Route path="/inventory" element={<Inventory />} />
           <Route element={<ProtectedRoute adminOnly />}>
             <Route path="/stock" element={<StockManagement />} />
+            <Route path="/reorder" element={<ReorderSuggestions />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/audit" element={<AuditLog />} />
           </Route>
         </Route>
       </Route>
