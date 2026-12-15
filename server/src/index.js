@@ -35,4 +35,6 @@ app.use((err, req, res, next) => {
 });
 
 const port = process.env.PORT || 4000;
-app.listen(port, () => console.log(`API running on http://localhost:${port}`));
+const server = app.listen(port, () => console.log(`API running on http://localhost:${port}`));
+server.keepAliveTimeout = 65000; 
+server.headersTimeout = 66000;
