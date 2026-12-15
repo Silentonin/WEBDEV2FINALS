@@ -50,18 +50,18 @@ export default function Login() {
       </form>
 
       <p className="text-center mt-3" style={{ fontSize: 13 }}>
-        <a href="#" onClick={(e) => { e.preventDefault(); setShowForgot(true); }}>Forgot password?</a>
+        <Link to="/forgot-password">Forgot password?</Link>
       </p>
       <p className="auth-footer">Don&apos;t have an account? <Link to="/signup">Sign Up</Link></p>
 
       <Modal show={showForgot} onHide={() => setShowForgot(false)} centered>
         <Modal.Header closeButton><Modal.Title>Forgot Password?</Modal.Title></Modal.Header>
         <Modal.Body className="text-center">
-          Password resets are managed by your system administrator. Please contact your department admin
-          and have your registered email address ready.
+          Having trouble signing in? You can reset your password using the email address you registered with.
         </Modal.Body>
         <Modal.Footer className="justify-content-center">
-          <Button onClick={() => setShowForgot(false)}>Got it</Button>
+          <Link to="/forgot-password" className="btn btn-primary">Reset my password</Link>
+          <Button variant="secondary" onClick={() => setShowForgot(false)}>Close</Button>
         </Modal.Footer>
       </Modal>
     </AuthCard>

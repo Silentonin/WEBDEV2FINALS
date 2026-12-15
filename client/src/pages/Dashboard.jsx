@@ -6,6 +6,7 @@ import { Chart as ChartJS, BarElement, CategoryScale, Legend, LinearScale, Toolt
 import { api } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
 import BudgetCard from '../components/BudgetCard.jsx';
+import JoinCode from '../components/JoinCode.jsx';
 import Pager from '../components/Pager.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { fmtDate, peso } from '../format.js';
@@ -112,6 +113,7 @@ export default function Dashboard() {
               <p><strong>Department:</strong> {summary.department_name}</p>
               <p><strong>Role:</strong> {summary.role}</p>
               <Link to="/requests" className="btn btn-primary w-100 mt-2">Request Supplies →</Link>
+              {user.role === 'Admin' && <JoinCode />}
             </Card.Body>
           </Card>
         </div>

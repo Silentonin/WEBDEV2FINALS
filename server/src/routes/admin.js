@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { query, withTransaction } from '../db.js';
 import { HttpError, PAGE_SIZE, paginate, toInt, round2, requirePositiveInt } from '../utils.js';
@@ -181,6 +182,29 @@ router.patch('/orders/:id/status', async (req, res) => {
     return 'updated';
   });
   res.json({ message: outcome === 'unchanged' ? 'Order status unchanged.' : 'Order status updated.' });
+});
+
+// ---------- Department join code (what new employees type at signup) ----------
+
+// GET /api/admin/join-code
+router.get('/join-code', async (req, res) => {
+  const { rows: [d] } = await query('select join_code from department where department_id = $1', [req.user.department_id]);
+  res.json({ join_code: d.join_code });
+});
+
+// POST /api/admin/join-code/regenerate - the old code stops working immediately. Existing accounts are not affected.
+router.post('/join-code/regenerate', async (req, res) => {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const hex = crypto.randomBytes(4).toString('hex').toUpperCase();
+    const code = `${hex.slice(0, 4)}-${hex.slice(4)}`;
+    try {
+      await query('update department set join_code = $1 where department_id = $2', [code, req.user.department_id]);
+      return res.json({ join_code: code });
+    } catch (err) {
+      if (err.code !== '23505') throw err; // 23505 = that code already exists, so try another
+    }
+  }
+  throw new HttpError(500, 'Could not generate a new code. Please try again.');
 });
 
 export default router;
