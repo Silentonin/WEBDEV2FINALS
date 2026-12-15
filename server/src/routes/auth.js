@@ -7,14 +7,8 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
-const DEPT_GROUPS = {
-  IT: [201, 202, 203, 204, 205, 206],
-  HR: [207, 208, 209, 210, 211, 212],
-  Finance: [213, 214, 215, 216, 217, 218],
-  Operations: [219, 220, 221, 222, 223, 224],
-  Sales: [225, 226, 227, 228, 229, 230],
-};
-const MAX_PER_DEPT = 30;
+
+const DEPARTMENTS = { IT: 201, HR: 207, Finance: 213, Operations: 219, Sales: 225 };
 
 function passwordProblem(pw) {
   if (pw.length < 8) return 'Password must be at least 8 characters long.';
@@ -34,22 +28,8 @@ router.post('/signup', async (req, res) => {
   const problem = passwordProblem(password);
   if (problem) throw new HttpError(400, problem);
   if (password !== confirm) throw new HttpError(400, 'Passwords do not match.');
-  if (!Object.hasOwn(DEPT_GROUPS, deptGroup)) throw new HttpError(400, 'Please select a valid department.');
-
-  // Which sub-departments of this group still have room?
-  const { rows: open } = await query(
-    `select d.department_id
-     from department d
-     left join users u on u.department_id = d.department_id
-     where d.department_id = any($1)
-     group by d.department_id
-     having count(u.user_id) < $2`,
-    [DEPT_GROUPS[deptGroup], MAX_PER_DEPT]
-  );
-  if (open.length === 0) {
-    throw new HttpError(409, `The ${deptGroup} department is currently full. Please contact your administrator.`);
-  }
-  const departmentId = open[Math.floor(Math.random() * open.length)].department_id;
+  if (!Object.hasOwn(DEPARTMENTS, deptGroup)) throw new HttpError(400, 'Please select a valid department.');
+  const departmentId = DEPARTMENTS[deptGroup];
 
   const dup = await query(
     'select 1 from users where lower(email) = lower($1) or lower(username) = lower($2)',
