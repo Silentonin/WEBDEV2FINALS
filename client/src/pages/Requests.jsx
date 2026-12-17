@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Form, Modal, Table } from 'react-bootstrap';
 import { api } from '../api.js';
 import BudgetCard from '../components/BudgetCard.jsx';
+import PendingCommitments from '../components/PendingCommitments.jsx';
+import useLiveBudget from '../useLiveBudget.js';
+import { useAuth } from '../AuthContext.jsx';
 import Pager from '../components/Pager.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { fmtDate, peso } from '../format.js';
@@ -9,6 +12,8 @@ import { fmtDate, peso } from '../format.js';
 const headerStyle = { backgroundColor: '#1e3a5f' };
 
 export default function Requests() {
+  const { user } = useAuth();
+  const { tick, status, refresh } = useLiveBudget(user.department_id);
   const [summary, setSummary] = useState(null);
   const [items, setItems] = useState([]);
   const [category, setCategory] = useState('');
@@ -28,8 +33,8 @@ export default function Requests() {
   useEffect(() => {
     loadSummary();
     api('/requests/items').then((d) => setItems(d.items)).catch(showError);
-  }, []);
-  useEffect(() => { loadHistory(); }, [loadHistory]);
+  }, [tick]);
+  useEffect(() => { loadHistory(); }, [loadHistory, tick]);
 
   const itemsInCategory = items.filter((i) => i.category === category);
 
@@ -45,8 +50,7 @@ export default function Requests() {
       setMessage({ type: 'success', text: 'Request submitted!' });
       setItemId('');
       setQuantity('');
-      loadHistory();
-      loadSummary();
+      refresh();
     } catch (err) {
       showError(err);
     }
@@ -58,7 +62,7 @@ export default function Requests() {
       await api(`/requests/${editing.request_id}`, { method: 'PATCH', body: { quantity: editQty } });
       setMessage({ type: 'success', text: 'Request updated!' });
       setEditing(null);
-      loadHistory();
+      refresh();
     } catch (err) {
       showError(err);
     }
@@ -69,7 +73,7 @@ export default function Requests() {
     try {
       await api(`/requests/${row.request_id}`, { method: 'DELETE' });
       setMessage({ type: 'success', text: 'Request deleted!' });
-      loadHistory();
+      refresh();
     } catch (err) {
       showError(err);
     }
@@ -81,6 +85,7 @@ export default function Requests() {
     <>
       <h2 className="mb-4" style={{ color: '#1e3a5f' }}>Request Office Supplies</h2>
       <div className="mb-4"><BudgetCard title={`Budget — ${summary.department_name}`} summary={summary} /></div>
+      <PendingCommitments tick={tick} liveStatus={status} />
 
       <Card className="mb-4">
         <Card.Header className="text-white" style={headerStyle}><h5 className="mb-0">Submit a Request</h5></Card.Header>
