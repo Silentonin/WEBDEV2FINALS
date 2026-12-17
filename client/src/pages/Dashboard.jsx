@@ -6,6 +6,7 @@ import { Chart as ChartJS, BarElement, CategoryScale, Legend, LinearScale, Toolt
 import { api } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
 import BudgetCard from '../components/BudgetCard.jsx';
+import JoinCode from '../components/JoinCode.jsx';
 import PendingCommitments from '../components/PendingCommitments.jsx';
 import useLiveBudget from '../useLiveBudget.js';
 import Pager from '../components/Pager.jsx';
@@ -116,6 +117,7 @@ export default function Dashboard() {
               <p><strong>Department:</strong> {summary.department_name}</p>
               <p><strong>Role:</strong> {summary.role}</p>
               <Link to="/requests" className="btn btn-primary w-100 mt-2">Request Supplies →</Link>
+              {user.role === 'Admin' && <JoinCode />}
             </Card.Body>
           </Card>
         </div>
