@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Form, Row, Table } from 'react-bootstrap';
 import { api } from '../api.js';
+import PendingCommitments from '../components/PendingCommitments.jsx';
+import useLiveBudget from '../useLiveBudget.js';
+import { useAuth } from '../AuthContext.jsx';
 import Pager from '../components/Pager.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { fmtDate, peso } from '../format.js';
@@ -8,6 +11,8 @@ import { fmtDate, peso } from '../format.js';
 const EMPTY_PAGE = { rows: [], total_pages: 1 };
 
 export default function StockManagement() {
+  const { user } = useAuth();
+  const { tick, status: liveStatus, refresh } = useLiveBudget(user.department_id);
   const [items, setItems] = useState([]);
   const [orders, setOrders] = useState(EMPTY_PAGE);
   const [reqs, setReqs] = useState(EMPTY_PAGE);
@@ -22,9 +27,9 @@ export default function StockManagement() {
   const loadOrders = useCallback(() => api(`/admin/orders?page=${ordersPage}`).then(setOrders).catch(showError), [ordersPage]);
   const loadReqs = useCallback(() => api(`/admin/requests?page=${reqsPage}`).then(setReqs).catch(showError), [reqsPage]);
 
-  useEffect(() => { api('/requests/items').then((d) => setItems(d.items)).catch(showError); }, []);
-  useEffect(() => { loadOrders(); }, [loadOrders]);
-  useEffect(() => { loadReqs(); }, [loadReqs]);
+  useEffect(() => { api('/requests/items').then((d) => setItems(d.items)).catch(showError); }, [tick]);
+  useEffect(() => { loadOrders(); }, [loadOrders, tick]);
+  useEffect(() => { loadReqs(); }, [loadReqs, tick]);
 
   const picked = items.find((i) => String(i.item_id) === itemId);
   const total = picked && quantity > 0 ? picked.unit_price * quantity : null;
@@ -35,7 +40,7 @@ export default function StockManagement() {
       await api('/admin/orders', { method: 'POST', body: { item_id: itemId, quantity } });
       setMessage({ type: 'success', text: 'Order placed!' });
       setItemId(''); setQuantity('');
-      loadOrders();
+      refresh();
     } catch (err) { showError(err); }
   }
 
@@ -45,14 +50,15 @@ export default function StockManagement() {
       const d = await api(url, { method: 'PATCH', body: { status } });
       setMessage({ type: 'success', text: d.message });
     } catch (err) { showError(err); }
-    loadOrders();
-    loadReqs();
+    refresh();
   }
 
   return (
     <>
       <h2 className="mb-4" style={{ color: '#1e3a5f' }}>Stock Management</h2>
       {message && <Alert variant={message.type} dismissible onClose={() => setMessage(null)}>{message.text}</Alert>}
+
+      <PendingCommitments tick={tick} liveStatus={liveStatus} />
 
       <Card className="mb-4">
         <Card.Header className="text-white" style={{ backgroundColor: '#1e3a5f' }}><h5 className="mb-0">Order New Stock</h5></Card.Header>
