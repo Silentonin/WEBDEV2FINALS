@@ -56,3 +56,13 @@ Three admin pages under the **Admin Tools** menu:
   and skips items that already have a pending order.
 
 Already loaded the database before this feature? Run `database/add_audit_log.sql` once in the Supabase SQL Editor, then `npm install` in `server/` (adds `pdfkit`).
+
+## Pending commitments + live updates
+
+1. In the Supabase SQL Editor, run `database/realtime_budget.sql` once.
+2. `cd client`, `npm install`, then create `client/.env` from `client/.env.example`
+   (Project URL and **publishable** key; never the secret / service_role key).
+3. Restart `npm run dev`. The card shows "Live" when connected.
+
+The channels are public, so Realtime's "Allow public access" setting must be on. Messages carry no data.
+Without `client/.env` the app still works; it just doesn't update by itself.
