@@ -6,7 +6,8 @@ import { Chart as ChartJS, BarElement, CategoryScale, Legend, LinearScale, Toolt
 import { api } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
 import BudgetCard from '../components/BudgetCard.jsx';
-import JoinCode from '../components/JoinCode.jsx';
+import PendingCommitments from '../components/PendingCommitments.jsx';
+import useLiveBudget from '../useLiveBudget.js';
 import Pager from '../components/Pager.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { fmtDate, peso } from '../format.js';
@@ -73,8 +74,10 @@ export default function Dashboard() {
   const [page, setPage] = useState(1);
   const [requests, setRequests] = useState({ rows: [], total_pages: 1 });
 
-  useEffect(() => { api('/dashboard/summary').then(setSummary); }, []);
-  useEffect(() => { api(`/requests?page=${page}`).then(setRequests); }, [page]);
+  const { tick, status } = useLiveBudget(user.department_id);
+
+  useEffect(() => { api('/dashboard/summary').then(setSummary).catch(() => {}); }, [tick]);
+  useEffect(() => { api(`/requests?page=${page}`).then(setRequests).catch(() => {}); }, [page, tick]);
 
   if (!summary) return <p>Loading…</p>;
 
@@ -113,11 +116,12 @@ export default function Dashboard() {
               <p><strong>Department:</strong> {summary.department_name}</p>
               <p><strong>Role:</strong> {summary.role}</p>
               <Link to="/requests" className="btn btn-primary w-100 mt-2">Request Supplies →</Link>
-              {user.role === 'Admin' && <JoinCode />}
             </Card.Body>
           </Card>
         </div>
       </div>
+
+      <PendingCommitments tick={tick} liveStatus={status} />
 
       <Card>
         <Card.Header className="text-white" style={headerStyle}><h5 className="mb-0">Recent Requests</h5></Card.Header>
