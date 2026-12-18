@@ -120,7 +120,7 @@ create table audit_log (
   created_at     timestamptz  not null default now(),
   actor_user_id  int,                       -- who did it (no FK on purpose: history must outlive the user row)
   actor_username varchar(50),               -- snapshot of the name at the time
-  department_id  int,                       -- the department the actor was acting for (admins only see their own)
+  department_id  int,                       -- the department the actor belongs to (the log is system-wide; this is for the Department column/filter)
   action         varchar(50)  not null,     -- e.g. 'request.status_changed'
   entity_type    varchar(30)  not null,     -- 'request' | 'order' | 'item' | 'export'
   entity_id      int,

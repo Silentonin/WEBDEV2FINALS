@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import Pager from '../components/Pager.jsx';
 import { fmtDate } from '../format.js';
 
-const ENTITY_TYPES = ['request', 'order', 'item', 'department', 'export'];
+const ENTITY_TYPES = ['request', 'order', 'item', 'export'];
 
 const ACTION_LABELS = {
   'request.status_changed': 'Request status changed',
@@ -53,12 +53,13 @@ export default function AuditLog() {
   const [page, setPage] = useState(1);
   const [entityType, setEntityType] = useState('');
   const [actor, setActor] = useState('');
+  const [departmentId, setDepartmentId] = useState('');
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const qs = new URLSearchParams({ page, entity_type: entityType, actor });
+    const qs = new URLSearchParams({ page, entity_type: entityType, actor, department_id: departmentId });
     api(`/admin/audit?${qs}`).then(setData).catch((e) => setError(e.message));
-  }, [page, entityType, actor]);
+  }, [page, entityType, actor, departmentId]);
 
   return (
     <>
@@ -66,7 +67,7 @@ export default function AuditLog() {
       {error && <Alert variant="danger" dismissible onClose={() => setError(null)}>{error}</Alert>}
 
       <Card>
-        <Card.Header className="text-white" style={{ backgroundColor: '#2c5d8a' }}><h5 className="mb-0">Who changed what</h5></Card.Header>
+        <Card.Header className="text-white" style={{ backgroundColor: '#2c5d8a' }}><h5 className="mb-0">Who changed what (all departments)</h5></Card.Header>
         <Card.Body>
           <Row className="g-3 mb-3">
             <Col md={4}>
@@ -77,6 +78,13 @@ export default function AuditLog() {
               </Form.Select>
             </Col>
             <Col md={4}>
+              <Form.Label>Department</Form.Label>
+              <Form.Select value={departmentId} onChange={(e) => { setDepartmentId(e.target.value); setPage(1); }}>
+                <option value="">All departments</option>
+                {(data.departments ?? []).map((d) => <option key={d.department_id} value={d.department_id}>{d.department_name}</option>)}
+              </Form.Select>
+            </Col>
+            <Col md={4}>
               <Form.Label>Done by</Form.Label>
               <Form.Control placeholder="Username" value={actor} onChange={(e) => { setActor(e.target.value); setPage(1); }} />
             </Col>
@@ -84,13 +92,14 @@ export default function AuditLog() {
 
           <div className="table-responsive">
             <Table striped hover>
-              <thead className="table-dark"><tr><th>When</th><th>Who</th><th>Action</th><th>Record</th><th>Details</th></tr></thead>
+              <thead className="table-dark"><tr><th>When</th><th>Who</th><th>Department</th><th>Action</th><th>Record</th><th>Details</th></tr></thead>
               <tbody>
-                {data.rows.length === 0 && <tr><td colSpan="5" className="text-center text-muted py-4">Nothing logged yet.</td></tr>}
+                {data.rows.length === 0 && <tr><td colSpan="6" className="text-center text-muted py-4">Nothing logged yet.</td></tr>}
                 {data.rows.map((r) => (
                   <tr key={r.audit_id}>
                     <td>{fmtDate(r.created_at)}</td>
                     <td>{r.actor_username ?? '—'}</td>
+                    <td>{r.department_name ?? '—'}</td>
                     <td><Badge bg="secondary">{ACTION_LABELS[r.action] ?? r.action}</Badge></td>
                     <td>{r.entity_id ? `${r.entity_type} #${r.entity_id}` : r.entity_type}</td>
                     <td>{summarize(r)}</td>
