@@ -31,7 +31,7 @@ router.get('/requests', async (req, res) => {
 });
 
 // PATCH /api/admin/requests/:id/status   body: { status: 'Pending' | 'Approved' | 'Rejected' }
-// Approving takes stock + budget; moving away from Approved gives them back. All or nothing.
+// Approving takes stock only. Moving away from Approved gives stock back.
 router.patch('/requests/:id/status', async (req, res) => {
   const id = requirePositiveInt(req.params.id, 'Request id');
   const newStatus = req.body.status;
@@ -58,21 +58,10 @@ router.patch('/requests/:id/status', async (req, res) => {
         [r.quantity_requested, r.item_id]
       );
       if (stock.rowCount === 0) throw new HttpError(409, 'Insufficient stock. Please order more inventory before approving.');
-
-      const budget = await db.query(
-        `update department set remaining_budget = remaining_budget - $1
-         where department_id = $2 and remaining_budget >= $1`,
-        [r.total, department_id]
-      );
-      if (budget.rowCount === 0) throw new HttpError(409, 'Department does not have enough budget.');
     } else if (r.status === 'Approved' && newStatus !== 'Approved') {
       await db.query(
         'update inventory set quantity_in_stock = quantity_in_stock + $1, last_updated = now() where item_id = $2',
         [r.quantity_requested, r.item_id]
-      );
-      await db.query(
-        'update department set remaining_budget = remaining_budget + $1 where department_id = $2',
-        [r.total, department_id]
       );
     }
 

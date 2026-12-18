@@ -44,7 +44,7 @@ export default function StockManagement() {
     } catch (err) { showError(err); }
   }
 
-  // Used by both status dropdowns. We reload both tables afterwards because approving/delivering changes stock and budget.
+  // Used by both status dropdowns. We reload after status changes so stock and budget stay in sync.
   async function changeStatus(url, status) {
     try {
       const d = await api(url, { method: 'PATCH', body: { status } });

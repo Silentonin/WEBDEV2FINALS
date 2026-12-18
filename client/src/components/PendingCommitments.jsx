@@ -42,9 +42,9 @@ export default function PendingCommitments({ tick, liveStatus }) {
           <>
             <div className="row g-2 text-center mb-3">
               <Figure label="Remaining" value={data.remaining_budget} color="text-success" />
-              <Figure label="Pending requests" value={data.pending_requests} color="text-warning-emphasis" />
+              <Figure label="Pending requests (not deducted)" value={data.pending_requests} color="text-warning-emphasis" />
               <Figure label="Pending orders" value={data.pending_orders} color="text-warning-emphasis" />
-              <Figure label="Available if all go through" value={data.available_budget} color={data.available_budget < 0 ? 'text-danger' : 'text-primary'} />
+              <Figure label="Available after pending orders" value={data.available_budget} color={data.available_budget < 0 ? 'text-danger' : 'text-primary'} />
             </div>
             {data.available_budget < 0 && (
               <Alert variant="danger">Over-committed by {peso(-data.available_budget)}. Not everything pending can go through.</Alert>
@@ -71,7 +71,7 @@ export default function PendingCommitments({ tick, liveStatus }) {
                 </Table>
               </div>
             )}
-            <small className="text-muted d-block mt-2">“Left after” counts everything pending, oldest first. Requests use current item prices.</small>
+            <small className="text-muted d-block mt-2">“Left after” counts pending stock orders, oldest first. Requests do not affect the budget.</small>
           </>
         )}
       </Card.Body>

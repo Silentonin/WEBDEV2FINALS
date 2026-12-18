@@ -64,9 +64,6 @@ router.post('/', async (req, res) => {
   if (status === 'Broken' || status === 'Expired') throw new HttpError(409, 'This item is unavailable (broken or expired).');
   if (qty > item.quantity_in_stock) throw new HttpError(409, `Only ${item.quantity_in_stock} unit(s) in stock.`);
 
-  const { rows: [dept] } = await query('select remaining_budget from department where department_id = $1', [department_id]);
-  if (dept.remaining_budget < item.unit_price * qty) throw new HttpError(409, 'Not enough budget.');
-
   const { rows: [created] } = await query(
     `insert into requests (department_id, user_id, item_id, quantity_requested)
      values ($1, $2, $3, $4) returning request_id`,
